@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RISKUJ – Školský kvíz</title>
+<style>
+:root{--bg:#101827;--panel:#1b2940;--panel2:#243650;--gold:#ffd166;--blue:#58a6ff;--text:#f4f7fb;--muted:#b9c5d6;--green:#42d392;--red:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#243b5a,#101827 55%);color:var(--text);font-family:system-ui,Arial,sans-serif;min-height:100vh}
+header{text-align:center;padding:24px 12px 12px}h1{margin:0;color:var(--gold);font-size:clamp(2rem,7vw,3.3rem);letter-spacing:3px}header p{margin:7px 0;color:var(--muted)}
+main{max-width:1200px;margin:auto;padding:12px}
+.panel{background:#172438dd;border:1px solid #40536d;border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 10px 28px #0004}
+h2{font-size:1.15rem;margin:0 0 12px;color:var(--gold)}
+.team-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size: .95rem;cursor:pointer}
+button:focus-visible{outline:3px solid white;outline-offset:2px}
+.primary{background:var(--blue);color:#071525}.secondary{background:#344963;color:white}.danger{background:#713b49;color:white}
+#teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px}
+.team{background:var(--panel2);border:1px solid #4a607d;border-radius:12px;padding:10px}
+.team input{width:100%;background:#142238;border:1px solid #647b98;border-radius:7px;padding:7px;color:white;font-weight:700;font-size:1rem}
+.score{font-size:1.8rem;font-weight:800;text-align:center;margin:8px 0;color:var(--gold)}
+.team-actions{display:flex;gap:6px}.team-actions button{flex:1;padding:8px 4px}
+#board{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px;overflow-x:auto}
+.category{background:#243650;border:1px solid #536a88;border-radius:12px;padding:10px;text-align:center;min-width:0}
+.category h3{min-height:48px;display:grid;place-items:center;margin:0 0 8px;color:#fff;font-size:1rem}
+.points{display:grid;gap:7px}.points button{background:var(--gold);color:#1b2635;font-size:1.15rem;padding:13px 5px}
+.points button.used{background:#536174;color:#c4ceda;text-decoration:line-through;cursor:not-allowed}
+#modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:16px;z-index:5}
+.dialog{width:min(650px,100%);background:#1b2940;border:1px solid #7188a6;border-radius:18px;padding:22px;text-align:center;max-height:90vh;overflow:auto}
+.dialog .value{color:var(--gold);font-size:1.2rem;font-weight:800}
+#question{font-size:clamp(1.2rem,4vw,1.8rem);margin:18px 0}
+#answer{display:none;background:#263b55;padding:14px;border-radius:12px;font-size:1.1rem;margin:12px 0}
+.dialog-actions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:18px}
+@media(max-width:750px){#board{grid-template-columns:repeat(2,minmax(135px,1fr))}.category h3{min-height:36px}}
+</style>
+</head>
+<body>
+<header><h1>RISKUJ</h1><p>Školský vedomostný kvíz</p></header>
+<main>
+<section class="panel">
+<h2>Tímy <span id="teamCount"></span></h2>
+<div class="team-controls"><button class="primary" onclick="addTeam()">＋ Pridať tím</button><button class="danger" onclick="removeTeam()">− Vymazať posledný tím</button><button class="secondary" onclick="resetScores()">Vynulovať body</button></div>
+<div id="teams"></div>
+<p style="color:var(--muted);margin:12px 0 0">Môžeš mať 1 až 13 tímov. Názov tímu zmeníš kliknutím do jeho políčka.</p>
+</section>
+<section class="panel">
+<h2>Hracia tabuľa</h2>
+<div id="board"></div>
+</section>
+</main>
+<div id="modal" role="dialog" aria-modal="true">
+<div class="dialog">
+<div class="value" id="value"></div>
+<div id="question"></div>
+<div id="answer"></div>
+<div class="dialog-actions">
+<button class="primary" id="showAnswer" onclick="reveal()">Ukázať odpoveď</button>
+<button class="secondary" onclick="closeQuestion()">Zavrieť otázku</button>
+</div>
+<p style="color:var(--muted);font-size:.9rem">Body tímom pridáš alebo odoberieš v ich kartičke.</p>
+</div></div>
+<footer>RISKUJ • Hraj férovo a zabav sa</footer>
+<script>
+const data=[
+{title:"Prídavné mená",qs:[
+["Aké prídavné mená sa skloňujú podľa vzoru pekný?","Tvrdé prídavné mená."],
+["Ako delíme prídavné mená podľa významu?","Na akostné, vzťahové a privlastňovacie."],
+["Aké prídavné mená sa skloňujú podľa vzoru cudzí?","Mäkké prídavné mená."],
+["Ako delíme privlastňovacie prídavné mená?","Na individuálne a druhové."],
+["Uveď príklad individuálneho a druhového privlastňovacieho prídavného mena.","Individuálne: otcov, Janin. Druhové: páví, líščí."]
+]},
+{title:"Podstatné mená",qs:[
+["V ktorom rode podstatných mien určujeme životnosť a neživotnosť?","V mužskom rode."],
+["Aké sú vzory podstatných mien v mužskom rode?","Chlap, hrdina, dub, stroj."],
+["Vymenuj vzory podstatných mien vo všetkých troch rodoch.","Mužský: chlap, hrdina, dub, stroj. Ženský: žena, ulica, dlaň, kosť. Stredný: mesto, srdce, vysvedčenie, dievča."],
+["Podľa čoho určujeme vzor podstatného mena?","Podľa rodu, zakončenia a tvaru v nominatíve jednotného čísla."],
+["Ktoré vzory patria do stredného rodu?","Mesto, srdce, vysvedčenie, dievča."]
+]},
+{title:"Slová podľa dobového výskytu",qs:[
+["Ako nazývame slová, ktoré vznikajú ako nové?","Neologizmy."],
+["Čo sú zastarané slová?","Slová, ktoré sa dnes už bežne nepoužívajú."],
+["Uveď príklad neologizmu.","Napríklad nové slovo súvisiace s novou technológiou; odpoveď sa môže meniť podľa učiva."],
+["Čo sa stáva so slovami, ktoré sú nové v danom období?","Nazývame ich neologizmy."],
+["Kto ešte používa zastarané slová?","Najmä staršia generácia."]
+]},
+{title:"Skracovanie slov",qs:[
+["Čo sa píše za každou skratkou?","Bodka (ak ide o skratku, ktorá sa podľa pravopisu píše s bodkou)."],
+["Ako vznikajú iniciálové skratky?","Z počiatočných písmen viacslovných názvov."],
+["Čo pomenúvajú skratky a značky?","Napríklad jednotky, meny a rôzne značky."],
+["Vymenuj štyri spôsoby skracovania slov uvedené v poznámkach.","Skratky, skratkové slová, iniciálové skratky a značky."],
+["Aký typ skracovania predstavujú TANAP a ZŠ?","TANAP je iniciálová skratka; ZŠ je skratka."]
+]},
+{title:"Literatúra",qs:[
+["Čo je to voľný verš?","Verš, ktorý nemá pravidelný rytmus a rým."],
+["Čo je to viazaný verš?","Verš, ktorý má pravidelný rytmus a spravidla aj pravidelný rým."],
+["Čo je to strofa?","Skupina veršov tvoriaca samostatný celok básne."],
+["Vymenuj aspoň jedného autora, ktorého ste mali v učebnici.","Napríklad Jozef Gregor Tajovský, Ján Smrek, Ľudo Ondrejov, Janko Kráľ alebo Ján Botto. Over podľa zoznamu v učebnici."],
+["Ktorý autor napísal dielo Do konca?","Jozef Gregor Tajovský."]
+]}
+];
+let teams=[{name:"Tím 1",score:0},{name:"Tím 2",score:0}],used=new Set(),current=null;
+function renderTeams(){document.getElementById('teamCount').textContent=`(${teams.length}/13)`;document.getElementById('teams').innerHTML=teams.map((t,i)=>`<div class="team"><input aria-label="Názov tímu ${i+1}" value="${escapeHtml(t.name)}" onchange="teams[${i}].name=this.value"><div class="score">${t.score}</div><div class="team-actions"><button class="primary" onclick="changeScore(${i},100)">+100</button><button class="danger" onclick="changeScore(${i},-100)">−100</button></div></div>`).join('')}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addTeam(){if(teams.length>=13){alert('Maximum je 13 tímov.');return}teams.push({name:`Tím ${teams.length+1}`,score:0});renderTeams()}
+function removeTeam(){if(teams.length<=1){alert('Musí zostať aspoň jeden tím.');return}if(confirm(`Vymazať ${teams[teams.length-1].name}?`)){teams.pop();renderTeams()}}
+function changeScore(i,n){teams[i].score+=n;renderTeams()}
+function resetScores(){if(confirm('Naozaj chceš vynulovať body všetkých tímov?')){teams.forEach(t=>t.score=0);renderTeams()}}
+function renderBoard(){document.getElementById('board').innerHTML=data.map((cat,ci)=>`<div class="category"><h3>${cat.title}</h3><div class="points">${cat.qs.map((q,qi)=>{let id=ci+'-'+qi;return `<button class="${used.has(id)?'used':''}" ${used.has(id)?'disabled':''} onclick="openQuestion(${ci},${qi})">${(qi+1)*100}</button>`}).join('')}</div></div>`).join('')}
+function openQuestion(ci,qi){current={ci,qi,id:ci+'-'+qi};let q=data[ci].qs[qi];document.getElementById('value').textContent=data[ci].title+' • '+((qi+1)*100)+' bodov';document.getElementById('question').textContent=q[0];document.getElementById('answer').textContent=q[1];document.getElementById('answer').style.display='none';document.getElementById('showAnswer').style.display='inline-block';document.getElementById('modal').style.display='grid'}
+function reveal(){document.getElementById('answer').style.display='block';document.getElementById('showAnswer').style.display='none'}
+function closeQuestion(){if(current)used.add(current.id);document.getElementById('modal').style.display='none';renderBoard();current=null}
+renderTeams();renderBoard();
+</script>
+</body></html>
